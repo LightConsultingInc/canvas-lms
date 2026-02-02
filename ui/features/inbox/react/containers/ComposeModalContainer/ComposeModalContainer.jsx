@@ -342,6 +342,41 @@ const ComposeModalContainer = props => {
   }
 
   const sendMessage = async () => {
+    // Track message sent event
+    if (window.pendo && typeof window.pendo.track === 'function' && !isSubmissionCommentsType) {
+      window.pendo.track('message_sent', {
+        recipient_count: props.selectedIds?.length || 0,
+        has_attachments: attachments.length > 0,
+        has_media: !!mediaUploadFile,
+        message_length: body?.length || 0,
+        context_type: selectedContext?.contextID ? 'course' : 'account',
+        is_reply: !!props.isReply,
+        is_forward: !!props.isForward,
+        send_individual_messages: sendIndividualMessages,
+        include_observers: false // Would need to track if observers were included
+      })
+
+      // Track message attachment added if attachments exist
+      if (attachments.length > 0) {
+        window.pendo.track('message_attachment_added', {
+          attachment_count: attachments.length,
+          file_types: [...new Set(attachments.map(a => a.contentType || 'unknown'))].join(','),
+          total_size_bytes: attachments.reduce((total, a) => total + (a.size || 0), 0),
+          context_type: selectedContext?.contextID ? 'course' : 'account'
+        })
+      }
+
+      // Track message media uploaded if media exists
+      if (mediaUploadFile) {
+        window.pendo.track('message_media_uploaded', {
+          media_type: mediaUploadFile?.mediaObject?.media_object?.media_type || 'unknown',
+          duration_seconds: 0, // Would need to get from media object
+          file_size_bytes: 0, // Would need to get from media object
+          context_type: selectedContext?.contextID ? 'course' : 'account'
+        })
+      }
+    }
+
     if (isSubmissionCommentsType) {
       await props.createSubmissionComment({
         variables: {

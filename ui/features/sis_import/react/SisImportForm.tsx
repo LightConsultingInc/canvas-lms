@@ -99,6 +99,16 @@ export default function SisImportForm(props: Props) {
 
   const handleSubmit = async () => {
     if (validateFile()) {
+      // Track SIS import submission
+      if (window.pendo && typeof window.pendo.track === 'function') {
+        window.pendo.track('sis_import_submitted', {
+          import_type: file?.name.endsWith('.zip') ? 'zip' : 'csv',
+          file_size_bytes: file?.size || 0,
+          full_batch_update: batchMode,
+          override_ui_changes: overrideStickinessOptions,
+          account_id: ENV.ACCOUNT_ID || ENV.ROOT_ACCOUNT_ID
+        })
+      }
       await startSisImport()
     }
     setSubmitting(false)

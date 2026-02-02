@@ -152,6 +152,17 @@ export const ContentMigrationsForm = ({
         chosenMigrator,
       )
 
+      // Track content migration started
+      if (window.pendo && typeof window.pendo.track === 'function') {
+        window.pendo.track('content_migration_started', {
+          migration_type: chosenMigrator.type,
+          source_course_id: formData.source_course_id || undefined,
+          destination_course_id: courseId,
+          content_selection: formData.selective_import ? 'selective' : 'all',
+          has_file_upload: !!preAttachmentFile
+        })
+      }
+
       const {json} = await doFetchApi({
         method: 'POST',
         path: `/api/v1/courses/${courseId}/content_migrations`,

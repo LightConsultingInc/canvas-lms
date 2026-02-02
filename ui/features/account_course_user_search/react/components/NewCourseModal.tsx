@@ -98,6 +98,16 @@ export default function NewCourseModal({terms, children}: NewCourseModalProps): 
 
   function onSubmit({name, reference_code}: typeof defaultValues) {
     const successHandler = (createdCourse: Course) => {
+      // Track course creation event
+      if (window.pendo && typeof window.pendo.track === 'function') {
+        window.pendo.track('course_created', {
+          account_id: account || ENV.ACCOUNT_ID,
+          enrollment_term_id: enrollmentTerm || undefined,
+          has_reference_code: !!reference_code,
+          creator_role: ENV.current_user_roles?.[0] || 'unknown'
+        })
+      }
+
       closeModal()
       showFlashAlert({
         type: 'success',

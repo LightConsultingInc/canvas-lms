@@ -741,6 +741,88 @@ function DiscussionTopicForm({
 
     if (formIsValid) {
       const payload = createSubmitPayload(shouldPublish)
+
+      // Track discussion events
+      if (window.pendo && typeof window.pendo.track === 'function') {
+        if (isAnnouncement) {
+          // Track announcement created
+          if (!isEditing) {
+            window.pendo.track('announcement_created', {
+              course_id: ENV.context_id,
+              has_delay_posting: !!availableFrom,
+              message_length: rceContent?.length || 0,
+              has_attachments: !!attachment,
+              notify_users: shouldNotifyUsers
+            })
+          }
+        } else {
+          // Track discussion events
+          if (!isEditing) {
+            window.pendo.track('discussion_created', {
+              discussion_type: isThreaded ? 'threaded' : 'not_threaded',
+              is_graded: isGraded,
+              is_anonymous: discussionAnonymousState !== 'off',
+              is_group_discussion: isGroupDiscussion,
+              threaded_replies_enabled: isThreaded,
+              course_id: ENV.context_id,
+              has_attachments: !!attachment,
+              delayed_post: !!availableFrom,
+              has_sections: shouldShowPostToSectionOption && sectionIdsToPostTo.length > 0
+            })
+
+            // Track if graded discussion is enabled
+            if (isGraded) {
+              window.pendo.track('graded_discussion_enabled', {
+                discussion_id: currentDiscussionTopic?._id,
+                points_possible: pointsPossible,
+                has_rubric: false, // This would need to be determined from the data
+                course_id: ENV.context_id
+              })
+            }
+
+            // Track if anonymous discussion is enabled
+            if (discussionAnonymousState !== 'off') {
+              window.pendo.track('anonymous_discussion_enabled', {
+                discussion_id: currentDiscussionTopic?._id,
+                anonymous_state: discussionAnonymousState,
+                course_id: ENV.context_id
+              })
+            }
+
+            // Track if attachment is added
+            if (attachment) {
+              window.pendo.track('discussion_attachment_added', {
+                discussion_id: currentDiscussionTopic?._id,
+                file_count: 1,
+                file_types: attachment.contentType || 'unknown',
+                total_size_bytes: attachment.size || 0,
+                course_id: ENV.context_id
+              })
+            }
+          } else {
+            // Track discussion edited
+            window.pendo.track('discussion_edited', {
+              discussion_id: currentDiscussionTopic?._id,
+              fields_changed: [], // Would need to track which fields changed
+              is_graded: isGraded,
+              course_id: ENV.context_id,
+              participant_count: 0 // Would need to get from data
+            })
+          }
+
+          // Track discussion published
+          if (shouldPublish && (!isEditing || !published)) {
+            window.pendo.track('discussion_published', {
+              discussion_id: currentDiscussionTopic?._id,
+              is_graded: isGraded,
+              is_anonymous: discussionAnonymousState !== 'off',
+              course_id: ENV.context_id,
+              student_count: 0 // Would need to get from enrollment data
+            })
+          }
+        }
+      }
+
       onSubmit(payload, shouldNotifyUsers)
       return true
     }
@@ -1005,7 +1087,19 @@ function DiscussionTopicForm({
   }, [isAnnouncement, locked, shouldShowAllowParticipantsToCommentOption])
 
   const handleGradedCheckboxChange = () => {
-    setIsGraded(!isGraded)
+    const newGradedState = !isGraded
+    setIsGraded(newGradedState)
+
+    // Track when graded discussion is enabled
+    if (newGradedState && window.pendo && typeof window.pendo.track === 'function') {
+      window.pendo.track('graded_discussion_enabled', {
+        discussion_id: currentDiscussionTopic?._id,
+        points_possible: pointsPossible || 0,
+        has_rubric: false,
+        course_id: ENV.context_id
+      })
+    }
+
     if (!isGraded) {
       // When switching to ungraded, clear assignment-related fields
       setPointsPossible(0)

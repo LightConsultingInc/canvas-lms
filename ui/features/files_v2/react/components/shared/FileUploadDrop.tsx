@@ -56,6 +56,24 @@ export const FileUploadDrop = ({
   ) => {
     e?.preventDefault()
     e?.stopPropagation()
+
+    // Track file upload event
+    if (window.pendo && typeof window.pendo.track === 'function' && accepted.length > 0) {
+      const files = Array.from(accepted) as File[]
+      const totalSize = files.reduce((sum, file) => sum + (file.size || 0), 0)
+      const fileTypes = [...new Set(files.map(file => file.type || 'unknown'))].join(',')
+      const hasZipFile = files.some(file => file.name?.endsWith('.zip'))
+
+      window.pendo.track('file_uploaded', {
+        file_count: files.length,
+        total_size_bytes: totalSize,
+        file_types: fileTypes,
+        upload_location: currentFolder?.get?.('full_name') || 'root',
+        course_id: contextType === 'courses' ? contextId : undefined,
+        is_zip_file: hasZipFile
+      })
+    }
+
     const newFileOptions = startUpload(currentFolder, contextId, contextType, onClose, accepted)
     setFileOptions(newFileOptions)
   }

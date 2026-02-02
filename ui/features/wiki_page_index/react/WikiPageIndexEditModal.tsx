@@ -64,10 +64,32 @@ const WikiPageIndexEditModal = ({model, modalOpen, closeModal}: WikiPageIndexEdi
     e.preventDefault()
     const errors: FormMessage[] = validateFormFields()
     if (errors.length === 0) {
+      const originalTitle = model?.get('title') || ''
+      const isEditing = !!originalTitle
       model.set('title', name)
       setSaving(true)
       try {
         await model.save()
+
+        // Track wiki page edit event
+        if (window.pendo && typeof window.pendo.track === 'function') {
+          if (isEditing) {
+            window.pendo.track('wiki_page_edited', {
+              page_id: model.get('page_id'),
+              course_id: ENV.COURSE_ID || ENV.context_asset_string,
+              content_length_change: 0, // Not tracking content changes in this modal
+              editor_role: ENV.current_user_roles?.[0] || 'unknown'
+            })
+          } else {
+            window.pendo.track('wiki_page_created', {
+              course_id: ENV.COURSE_ID || ENV.context_asset_string,
+              page_length: 0, // Not tracking content in this modal
+              has_media: false,
+              has_links: false
+            })
+          }
+        }
+
         handleClose(e)
       } catch {
         showFlashError(I18n.t('There was an error saving the page title'))()

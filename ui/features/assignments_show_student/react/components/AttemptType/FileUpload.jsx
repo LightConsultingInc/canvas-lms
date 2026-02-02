@@ -168,6 +168,20 @@ class FileUpload extends Component {
       },
       onSuccess: () => {
         this.context.setOnSuccess(I18n.t('Uploading files'))
+
+        // Track student file upload event
+        if (window.pendo && typeof window.pendo.track === 'function') {
+          window.pendo.track('student_file_uploaded', {
+            assignment_id: this.props.assignment?._id,
+            submission_id: this.props.submission?.id,
+            file_count: files.length,
+            file_size_bytes: files.reduce((total, file) => total + (file.size || 0), 0),
+            file_types: [...new Set(files.map(file => file.type || 'unknown'))].join(','),
+            attempt_number: this.props.submission?.attempt,
+            course_id: this.props.assignment?.env?.courseId,
+            is_late_submission: false // This would need to be calculated based on due date
+          })
+        }
       },
     })
   }
@@ -176,6 +190,16 @@ class FileUpload extends Component {
     this.clearErrors()
     const {blob} = image
     blob.name = filename
+
+    // Track webcam submission event
+    if (window.pendo && typeof window.pendo.track === 'function') {
+      window.pendo.track('student_webcam_submission', {
+        assignment_id: this.props.assignment?._id,
+        submission_id: this.props.submission?.id,
+        course_id: this.props.assignment?.env?.courseId,
+        attempt_number: this.props.submission?.attempt
+      })
+    }
 
     await this.handleDropAccepted([blob])
   }
@@ -198,6 +222,18 @@ class FileUpload extends Component {
     )
 
     const updatedFiles = this.getDraftAttachments().filter((_, i) => i !== fileIndex)
+
+    // Track file removal event
+    if (window.pendo && typeof window.pendo.track === 'function') {
+      window.pendo.track('submission_file_removed', {
+        assignment_id: this.props.assignment?._id,
+        submission_id: this.props.submission?.id,
+        file_id: fileId.toString(),
+        files_remaining: updatedFiles.length,
+        course_id: this.props.assignment?.env?.courseId
+      })
+    }
+
     await this.props.createSubmissionDraft({
       variables: {
         id: this.props.submission.id,
