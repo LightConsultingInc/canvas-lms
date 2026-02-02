@@ -171,6 +171,24 @@ const LLMConversationView: React.FC<LLMConversationViewProps> = ({
       timestamp: new Date(),
     }
 
+    // Generate unique message ID for tracking
+    const messageId = crypto.randomUUID()
+
+    // Track user prompt
+    try {
+      window.pendo?.trackAgent('prompt', {
+        agentId: '',
+        conversationId: conversationId,
+        messageId: messageId,
+        content: newUserMessage,
+        suggestedPrompt: false,
+        fileUploaded: false,
+      })
+    } catch (trackError) {
+      // Fail silently - don't block user interaction
+      console.warn('Failed to track user prompt:', trackError)
+    }
+
     // Optimistically add user message to UI
     setMessages(prev => [...prev, userMessage])
     setInputValue('')
@@ -190,6 +208,22 @@ const LLMConversationView: React.FC<LLMConversationViewProps> = ({
         setMessages(json.messages)
         setProgress(json.progress || null)
         setError(null)
+
+        // Track agent response
+        const lastMessage = json.messages[json.messages.length - 1]
+        if (lastMessage?.role === 'Assistant') {
+          try {
+            window.pendo?.trackAgent('agent_response', {
+              agentId: '',
+              conversationId: conversationId,
+              messageId: `agent_response_${Date.now()}`,
+              content: lastMessage.text,
+            })
+          } catch (trackError) {
+            // Fail silently - don't block user interaction
+            console.warn('Failed to track agent response:', trackError)
+          }
+        }
       }
     } catch (error) {
       setError(I18n.t('Failed to send message. Please try again.'))
