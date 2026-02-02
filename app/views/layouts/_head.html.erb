@@ -44,6 +44,15 @@
   <%= string %><% end %>
   <%= include_account_css unless @exclude_account_css %>
   <%= render_datadog_rum_js %>
+  <script>
+(function(apiKey){
+    (function(p,e,n,d,o){var v,w,x,y,z;o=p[d]=p[d]||{};o._q=o._q||[];
+    v=['initialize','identify','updateOptions','pageLoad','track'];for(w=0,x=v.length;w<x;++w)(function(m){
+    o[m]=o[m]||function(){o._q[m===v[0]?'unshift':'push']([m].concat([].slice.call(arguments,0)));};})(v[w]);
+    y=e.createElement(n);y.async=!0;y.src='https://cdn.pendo.io/agent/static/'+apiKey+'/pendo.js';
+    z=e.getElementsByTagName(n)[0];z.parentNode.insertBefore(y,z);})(window,document,'script','pendo');
+})('33680338-e27c-47a4-bca4-8116de7a4943');
+</script>
   <script>if (navigator.userAgent.match(/(MSIE|Trident\/)/)) location.replace('/ie-is-not-supported.html')</script>
   <% js_bundle :navigation_header unless @headers == false %>
   <% js_env(active_context_tab: get_active_tab) %>
@@ -53,6 +62,43 @@
     BRANDABLE_CSS_HANDLEBARS_INDEX = <%= benchmark("rendering BRANDABLE_CSS_HANDLEBARS_INDEX") { raw(BrandableCSS.handlebars_index_json) } %>
       REMOTES = <%= benchmark("rendering REMOTES") { raw(remote_env.to_json) } %>;
   </script>
+  <% if @current_user %>
+  <script>
+    (function() {
+      if (typeof pendo !== 'undefined') {
+        pendo.identify({
+          visitor: {
+            id: '<%= @current_user.id %>',
+            email: '<%= @current_user.email %>',
+            full_name: '<%= @current_user.name %>',
+            <% if @current_user.respond_to?(:usage_metrics_id) && @current_user.usage_metrics_id %>
+            usage_metrics_id: '<%= @current_user.usage_metrics_id %>',
+            <% end %>
+            <% if @domain_root_account %>
+            root_account_id: '<%= @domain_root_account.id %>',
+            <% end %>
+            <% if @context.respond_to?(:user_is_student?) %>
+            is_student: <%= @context.user_is_student?(@current_user) %>,
+            <% end %>
+            <% user_roles = @current_user.roles(@domain_root_account) if @domain_root_account %>
+            <% if user_roles && user_roles.any? %>
+            roles: <%= raw user_roles.to_json %>,
+            <% end %>
+          }<% if @context && (@context.is_a?(Account) || @context.is_a?(Course)) %>,
+          account: {
+            id: '<%= @context.is_a?(Account) ? @context.id : (@context.account_id rescue nil) %>',
+            <% if @context.is_a?(Account) %>
+            name: '<%= @context.name.gsub("'", "\\\\'") %>',
+            <% elsif @context.is_a?(Course) && @context.account %>
+            name: '<%= @context.account.name.gsub("'", "\\\\'") %>',
+            <% end %>
+          }
+          <% end %>
+        });
+      }
+    })();
+  </script>
+  <% end %>
   <%= benchmark("include_head_js") { include_head_js } %>
   <% @xhrs_to_prefetch_from_controller&.each do |(args, kwargs)| -%>
     <%= prefetch_xhr(*args, **kwargs) %>

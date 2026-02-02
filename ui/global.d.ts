@@ -104,6 +104,18 @@ declare global {
     adaEmbed?: AdaEmbed
     AdaEmbed?: AdaEmbedConstructor
     adaSettings?: import('./shared/help-dialog/react/adaTypes').AdaSettings
+
+    /**
+     * Pendo analytics agent
+     */
+    pendo?: {
+      initialize: (config: any) => void
+      identify: (data: any) => void
+      updateOptions: (options: any) => void
+      pageLoad: () => void
+      track: (eventName: string, metadata?: any) => void
+      _q?: any[]
+    }
   }
 
   /**
