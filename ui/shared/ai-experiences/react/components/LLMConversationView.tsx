@@ -37,6 +37,10 @@ import type {
 import ConversationProgressComponent from './ConversationProgress'
 import FocusMode from './FocusMode'
 
+declare const pendo: {trackAgent: (eventType: string, metadata: object) => void}
+
+const AGENT_ID = ''
+
 const I18n = createI18nScope('ai_experiences')
 
 interface ConversationResponse {
@@ -165,6 +169,7 @@ const LLMConversationView: React.FC<LLMConversationViewProps> = ({
     if (!inputValue.trim() || isLoading || !conversationId) return
 
     const newUserMessage = inputValue
+    const promptMessageId = crypto.randomUUID()
     const userMessage: LLMConversationMessage = {
       role: 'User',
       text: newUserMessage,
@@ -176,6 +181,16 @@ const LLMConversationView: React.FC<LLMConversationViewProps> = ({
     setInputValue('')
     setIsLoading(true)
     setError(null)
+
+    if (typeof pendo !== 'undefined') {
+      pendo.trackAgent('prompt', {
+        agentId: AGENT_ID,
+        conversationId: conversationId,
+        messageId: promptMessageId,
+        content: newUserMessage,
+        suggestedPrompt: false,
+      })
+    }
 
     try {
       const {json} = await doFetchApi<ConversationResponse>({
@@ -190,6 +205,16 @@ const LLMConversationView: React.FC<LLMConversationViewProps> = ({
         setMessages(json.messages)
         setProgress(json.progress || null)
         setError(null)
+
+        const lastMessage = json.messages[json.messages.length - 1]
+        if (lastMessage?.role === 'Assistant' && typeof pendo !== 'undefined') {
+          pendo.trackAgent('agent_response', {
+            agentId: AGENT_ID,
+            conversationId: conversationId,
+            messageId: crypto.randomUUID(),
+            content: lastMessage.text,
+          })
+        }
       }
     } catch (error) {
       setError(I18n.t('Failed to send message. Please try again.'))
@@ -210,6 +235,15 @@ const LLMConversationView: React.FC<LLMConversationViewProps> = ({
   }
 
   const handleRestart = async () => {
+    if (conversationId && typeof pendo !== 'undefined') {
+      pendo.trackAgent('user_reaction', {
+        agentId: AGENT_ID,
+        conversationId: conversationId,
+        messageId: crypto.randomUUID(),
+        content: 'retry',
+      })
+    }
+
     setMessages([])
     setInputValue('')
     setIsInitializing(true)
