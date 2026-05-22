@@ -23,6 +23,6 @@ module UsageMetricsHelper
   end
 
   def usage_metrics_api_key
-    DynamicSettings.find(tree: :private)[:pendo_app_id, failsafe: nil]
+    DynamicSettings.find(tree: :private)[:pendo_app_id, failsafe: nil] || "f2e47bf0-59be-4121-9a85-7dde1b127689"
   end
 end
